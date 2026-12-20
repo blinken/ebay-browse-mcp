@@ -147,6 +147,8 @@ Once registered, restart the host and the `search_ebay` and `get_item_details` t
 
 Returns a list of items. Each item includes an `item_id` field (format `v1|<numeric>|0`) that can be passed to `get_item_details` for the full record.
 
+Items also report `buying_options` (`FIXED_PRICE`, `AUCTION`, `BEST_OFFER`) and `shipping_cost`, so fixed-price listings and auctions can be told apart and compared on total cost. Auctions add `current_bid`, `bid_count` and `end_date`.
+
 To page through results, pass the `next_offset` value of a response as the `offset` of the next call. `next_offset` is `null` on the last page.
 
 ### Filter examples

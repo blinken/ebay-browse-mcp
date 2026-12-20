@@ -42,7 +42,9 @@ def search_ebay(
         Simplified dict with: environment, marketplace, query, total,
         returned, next_offset, and items list. "next_offset" is None on
         the last page. Each item includes "item_id" which can be passed
-        to get_item_details for the full record.
+        to get_item_details for the full record, "buying_options"
+        (FIXED_PRICE, AUCTION, BEST_OFFER) and "shipping_cost". Auctions
+        also carry "current_bid", "bid_count" and "end_date".
     """
     raw = search_items(
         query=query, limit=limit, filter_expr=filter_expr, sort=sort, offset=offset
@@ -52,12 +54,18 @@ def search_ebay(
     for it in raw.get("itemSummaries", []):
         price = it.get("price") or {}
         seller = it.get("seller") or {}
+        shipping = (it.get("shippingOptions") or [{}])[0]
         items.append({
             "item_id": it.get("itemId"),
             "title": it.get("title"),
             "price": price.get("value"),
             "currency": price.get("currency"),
             "condition": it.get("condition"),
+            "buying_options": it.get("buyingOptions"),
+            "current_bid": (it.get("currentBidPrice") or {}).get("value"),
+            "bid_count": it.get("bidCount"),
+            "end_date": it.get("itemEndDate"),
+            "shipping_cost": (shipping.get("shippingCost") or {}).get("value"),
             "seller_username": seller.get("username"),
             "seller_feedback_pct": seller.get("feedbackPercentage"),
             "seller_feedback_score": seller.get("feedbackScore"),

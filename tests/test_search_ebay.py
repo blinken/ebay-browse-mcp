@@ -32,6 +32,11 @@ def test_listings_are_flattened(search_items):
                 "price": "449.99",
                 "currency": "GBP",
                 "condition": "Used",
+                "buying_options": ["FIXED_PRICE", "BEST_OFFER"],
+                "current_bid": None,
+                "bid_count": None,
+                "end_date": None,
+                "shipping_cost": "0.00",
                 "seller_username": "refurb_laptops_uk",
                 "seller_feedback_pct": "99.4",
                 "seller_feedback_score": 15234,
@@ -45,6 +50,11 @@ def test_listings_are_flattened(search_items):
                 "price": "62.00",
                 "currency": "GBP",
                 "condition": "For parts or not working",
+                "buying_options": ["AUCTION"],
+                "current_bid": "62.00",
+                "bid_count": 7,
+                "end_date": "2026-12-23T19:30:00.000Z",
+                "shipping_cost": "8.95",
                 "seller_username": "attic_clearout_leeds",
                 "seller_feedback_pct": "100.0",
                 "seller_feedback_score": 212,
@@ -66,9 +76,16 @@ def test_listings_are_flattened(search_items):
             "seller": None,
             "itemLocation": None,
             "image": None,
+            "currentBidPrice": None,
+            "shippingOptions": None,
+        },
+        # Calculated shipping cannot be quoted without a delivery address.
+        {
+            "itemId": "v1|110551990000|0",
+            "shippingOptions": [{"shippingCostType": "CALCULATED"}],
         },
     ],
-    ids=["absent", "null"],
+    ids=["absent", "null", "unquoted shipping"],
 )
 def test_missing_listing_fields_become_none(search_items, listing):
     search_items.return_value = {"total": 1, "itemSummaries": [listing]}
@@ -80,6 +97,11 @@ def test_missing_listing_fields_become_none(search_items, listing):
             "price": None,
             "currency": None,
             "condition": None,
+            "buying_options": None,
+            "current_bid": None,
+            "bid_count": None,
+            "end_date": None,
+            "shipping_cost": None,
             "seller_username": None,
             "seller_feedback_pct": None,
             "seller_feedback_score": None,
@@ -88,6 +110,23 @@ def test_missing_listing_fields_become_none(search_items, listing):
             "image": None,
         }
     ]
+
+
+def test_shipping_cost_is_taken_from_the_first_option(search_items):
+    search_items.return_value = {
+        "total": 1,
+        "itemSummaries": [
+            {
+                "itemId": "v1|110551990000|0",
+                "shippingOptions": [
+                    {"shippingCost": {"value": "3.49", "currency": "GBP"}},
+                    {"shippingCost": {"value": "7.99", "currency": "GBP"}},
+                ],
+            }
+        ],
+    }
+
+    assert server.search_ebay("thinkpad")["items"][0]["shipping_cost"] == "3.49"
 
 
 def test_no_matches_returns_an_empty_list(search_items):
