@@ -14,7 +14,7 @@ def get_item(monkeypatch, item_response):
     return stub
 
 
-def test_item_is_flattened(get_item, item_response):
+def test_item_is_flattened(get_item):
     assert server.get_item_details("v1|110551991234|0") == {
         "environment": "sandbox",
         "marketplace": "EBAY_GB",
@@ -29,7 +29,14 @@ def test_item_is_flattened(get_item, item_response):
             "Lenovo ThinkPad X1 Carbon Gen 9. Intel Core i7-1165G7, 16GB RAM, "
             "512GB SSD, 14 inch display, Windows 11 Pro."
         ),
-        "description": item_response["description"],
+        "description": (
+            "ThinkPad X1 Carbon Gen 9\n"
+            "Grade A refurbished & fully tested.\n"
+            "12 month warranty.\n"
+            "Intel Core i7-1165G7\n"
+            "16GB RAM / 512GB SSD"
+        ),
+        "description_truncated": False,
         "price": "449.99",
         "currency": "GBP",
         "condition": "Used",
@@ -109,6 +116,7 @@ def test_absent_fields_are_left_empty(get_item):
         "subtitle": None,
         "short_description": None,
         "description": None,
+        "description_truncated": False,
         "price": None,
         "currency": None,
         "condition": None,
@@ -162,6 +170,45 @@ def test_incomplete_nested_entries_are_tolerated(get_item):
     ]
 
 
+def test_description_is_cut_to_the_requested_length(get_item):
+    result = server.get_item_details("v1|110551991234|0", max_description_chars=24)
+
+    assert result["description"] == "ThinkPad X1 Carbon Gen 9"
+    assert result["description_truncated"] is True
+
+
+@pytest.mark.parametrize(
+    "length, truncated",
+    [(1999, False), (2000, False), (2001, True)],
+)
+def test_description_defaults_to_2000_characters(get_item, length, truncated):
+    get_item.return_value = {"description": f"<p>{'a' * length}</p>"}
+
+    result = server.get_item_details("v1|110551991234|0")
+
+    assert result["description"] == "a" * min(length, 2000)
+    assert result["description_truncated"] is truncated
+
+
+@pytest.mark.parametrize("max_chars", [0, -1])
+def test_description_can_be_left_out(get_item, max_chars):
+    result = server.get_item_details(
+        "v1|110551991234|0", max_description_chars=max_chars
+    )
+
+    assert result["description"] == ""
+    assert result["description_truncated"] is True
+
+
+def test_empty_description_is_not_reported_as_truncated(get_item):
+    get_item.return_value = {"description": "<div><br></div>"}
+
+    result = server.get_item_details("v1|110551991234|0", max_description_chars=0)
+
+    assert result["description"] == ""
+    assert result["description_truncated"] is False
+
+
 def test_defaults_are_forwarded_to_the_client(get_item):
     server.get_item_details("v1|110551991234|0")
 
@@ -177,5 +224,10 @@ def test_fieldgroups_are_forwarded_to_the_client(get_item):
 def test_input_schema(tool_schemas):
     schema = tool_schemas["get_item_details"]
 
-    assert list(schema["properties"]) == ["item_id", "fieldgroups"]
+    assert list(schema["properties"]) == [
+        "item_id",
+        "fieldgroups",
+        "max_description_chars",
+    ]
     assert schema["required"] == ["item_id"]
+    assert schema["properties"]["max_description_chars"]["default"] == 2000
