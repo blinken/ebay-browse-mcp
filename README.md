@@ -143,8 +143,11 @@ Once registered, restart the host and the `search_ebay` and `get_item_details` t
 | `limit` | integer | no (default 10) | Number of results, 1-200 |
 | `filter_expr` | string | no | Browse API filter syntax, see below |
 | `sort` | string | no | `price`, `-price`, `newlyListed`, `endingSoonest` |
+| `offset` | integer | no (default 0) | Number of results to skip, a multiple of `limit` |
 
 Returns a list of items. Each item includes an `item_id` field (format `v1|<numeric>|0`) that can be passed to `get_item_details` for the full record.
+
+To page through results, pass the `next_offset` value of a response as the `offset` of the next call. `next_offset` is `null` on the last page.
 
 ### Filter examples
 

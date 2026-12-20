@@ -21,6 +21,7 @@ def test_listings_are_flattened(search_items):
         "query": "thinkpad x1 carbon",
         "total": 137,
         "returned": 2,
+        "next_offset": 2,
         "items": [
             {
                 "item_id": "v1|110551991234|0",
@@ -99,31 +100,80 @@ def test_no_matches_returns_an_empty_list(search_items):
         "query": "no such listing",
         "total": 0,
         "returned": 0,
+        "next_offset": None,
         "items": [],
     }
+
+
+def test_next_offset_follows_the_page_ebay_served(search_items, search_response):
+    # The request is not a reliable guide: a limit above the API maximum is
+    # clamped, for one. The response says which page was served.
+    search_response.update(offset=400, limit=200)
+
+    result = server.search_ebay("thinkpad x1 carbon", limit=500, offset=0)
+
+    assert result["next_offset"] == 600
+
+
+@pytest.mark.parametrize(
+    "page",
+    [{}, {"limit": 2}, {"offset": 0, "limit": None}, {"offset": 0, "limit": 0}],
+    ids=["absent", "no offset", "null limit", "zero limit"],
+)
+def test_next_offset_needs_the_page_ebay_served(search_items, search_response, page):
+    del search_response["offset"], search_response["limit"]
+    search_response.update(page)
+
+    result = server.search_ebay("thinkpad x1 carbon", limit=2, offset=6)
+
+    assert result["next_offset"] is None
+
+
+def test_next_offset_is_none_on_the_last_page(search_items, search_response):
+    del search_response["next"]
+
+    result = server.search_ebay("thinkpad x1 carbon", limit=2, offset=136)
+
+    assert result["returned"] == 2
+    assert result["next_offset"] is None
 
 
 def test_defaults_are_forwarded_to_the_client(search_items):
     server.search_ebay("thinkpad")
 
     search_items.assert_called_once_with(
-        query="thinkpad", limit=10, filter_expr=None, sort=None
+        query="thinkpad", limit=10, filter_expr=None, sort=None, offset=0
     )
 
 
 def test_arguments_are_forwarded_to_the_client(search_items):
     server.search_ebay(
-        "thinkpad", limit=50, filter_expr="conditions:{NEW}", sort="newlyListed"
+        "thinkpad",
+        limit=50,
+        filter_expr="conditions:{NEW}",
+        sort="newlyListed",
+        offset=100,
     )
 
     search_items.assert_called_once_with(
-        query="thinkpad", limit=50, filter_expr="conditions:{NEW}", sort="newlyListed"
+        query="thinkpad",
+        limit=50,
+        filter_expr="conditions:{NEW}",
+        sort="newlyListed",
+        offset=100,
     )
 
 
 def test_input_schema(tool_schemas):
     schema = tool_schemas["search_ebay"]
 
-    assert list(schema["properties"]) == ["query", "limit", "filter_expr", "sort"]
+    assert list(schema["properties"]) == [
+        "query",
+        "limit",
+        "filter_expr",
+        "sort",
+        "offset",
+    ]
     assert schema["required"] == ["query"]
     assert schema["properties"]["limit"]["default"] == 10
+    assert schema["properties"]["offset"]["default"] == 0

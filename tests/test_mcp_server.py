@@ -34,6 +34,7 @@ def test_search_result_is_returned_as_json_text(api, token, search_response):
         "query": "thinkpad x1 carbon",
         "total": 137,
         "returned": 2,
+        "next_offset": 2,
         "items": [
             {
                 "item_id": "v1|110551991234|0",

@@ -125,6 +125,26 @@ def test_search_passes_filter_and_sort(api, token):
     }
 
 
+@pytest.mark.parametrize("limit, offset", [(1, 1), (20, 40)])
+def test_search_passes_offset(api, token, limit, offset):
+    api.get(SEARCH_URL, json={"total": 0})
+
+    ebay_client.search_items("thinkpad", limit=limit, offset=offset)
+
+    assert api.calls[1].request.url == (
+        f"{SEARCH_URL}?q=thinkpad&limit={limit}&offset={offset}"
+    )
+
+
+@pytest.mark.parametrize("offset", [0, -20])
+def test_search_omits_offset_on_the_first_page(api, token, offset):
+    api.get(SEARCH_URL, json={"total": 0})
+
+    ebay_client.search_items("thinkpad", offset=offset)
+
+    assert api.calls[1].request.url == f"{SEARCH_URL}?q=thinkpad&limit=10"
+
+
 @pytest.mark.parametrize(
     "requested, sent",
     [(-5, "1"), (0, "1"), (1, "1"), (200, "200"), (201, "200")],
