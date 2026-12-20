@@ -90,8 +90,7 @@ def get_item_details(item_id: str, fieldgroups: Optional[str] = None) -> dict:
     Returns:
         Simplified dict with the most useful fields: title, price,
         condition, description, item specifics, images, shipping options,
-        return policy, seller, location, and url. The "raw" key holds the
-        full Browse API response in case anything was filtered out.
+        return policy, seller, location, and url.
     """
     raw = get_item(item_id=item_id, fieldgroups=fieldgroups)
 
